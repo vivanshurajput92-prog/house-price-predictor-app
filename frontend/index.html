@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>House Price Predictor — Ames Real Estate AI</title>
+    <meta name="description" content="Predict house prices in Ames, Iowa using a Ridge Regression ML model. Enter key property features and get an instant AI-powered valuation." />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+                    colors: {
+                        slate: {
+                            850: "#172033",
+                            950: "#0a0f1e",
+                        },
+                    },
+                },
+            },
+        };
+    </script>
+
+    <style>
+        /* ---------- Custom Animations & Effects ---------- */
+        @keyframes gradient-shift {
+            0%, 100% { background-position: 0% 50%; }
+            50%      { background-position: 100% 50%; }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50%      { transform: translateY(-8px); }
+        }
+        @keyframes price-reveal {
+            0%   { opacity: 0; transform: scale(0.5) translateY(20px); }
+            60%  { transform: scale(1.08) translateY(-4px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes shimmer {
+            0%   { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        @keyframes pulse-ring {
+            0%   { transform: scale(0.95); opacity: 0.7; }
+            50%  { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        @keyframes fade-in-up {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
+        }
+
+        .animate-gradient   { animation: gradient-shift 8s ease infinite; background-size: 300% 300%; }
+        .animate-float      { animation: float 4s ease-in-out infinite; }
+        .animate-price      { animation: price-reveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-shimmer    { animation: shimmer 2s linear infinite;
+                              background: linear-gradient(90deg, transparent 25%, rgba(255,255,255,0.08) 50%, transparent 75%);
+                              background-size: 200% 100%; }
+        .animate-pulse-ring { animation: pulse-ring 2s ease-in-out infinite; }
+        .animate-fade-in    { animation: fade-in-up 0.6s ease-out forwards; }
+        .animate-spin-slow  { animation: spin-slow 1.2s linear infinite; }
+
+        /* Glassmorphism card */
+        .glass {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-strong {
+            background: rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(32px);
+            -webkit-backdrop-filter: blur(32px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* Range slider styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #818cf8, #6366f1);
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(99, 102, 241, 0.5);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.7);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #818cf8, #6366f1);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 0 12px rgba(99, 102, 241, 0.5);
+        }
+
+        /* Number input styling */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1;
+            height: 36px;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.3); border-radius: 999px; }
+    </style>
+</head>
+
+<body class="min-h-screen font-sans text-white antialiased overflow-x-hidden"
+      style="background: linear-gradient(135deg, #0a0f1e 0%, #131b35 25%, #0f172a 50%, #1a1040 75%, #0a0f1e 100%);">
+
+    <!-- ============================================================= -->
+    <!-- Ambient background blobs                                       -->
+    <!-- ============================================================= -->
+    <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none" aria-hidden="true">
+        <div class="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full opacity-20 animate-gradient"
+             style="background: radial-gradient(circle, #6366f1 0%, transparent 70%);"></div>
+        <div class="absolute top-1/3 -right-32 w-[500px] h-[500px] rounded-full opacity-15 animate-gradient"
+             style="background: radial-gradient(circle, #a855f7 0%, transparent 70%); animation-delay: 3s;"></div>
+        <div class="absolute -bottom-40 left-1/3 w-[450px] h-[450px] rounded-full opacity-10 animate-gradient"
+             style="background: radial-gradient(circle, #ec4899 0%, transparent 70%); animation-delay: 5s;"></div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- Main Content                                                   -->
+    <!-- ============================================================= -->
+    <main class="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+
+        <!-- Header -->
+        <header class="text-center mb-12 animate-fade-in">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass text-xs font-medium tracking-wide text-indigo-300 mb-6">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse-ring"></span>
+                ML-Powered Valuation Engine
+            </div>
+            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
+                <span class="bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent animate-gradient"
+                      style="background-size: 300% 300%;">
+                    House Price
+                </span>
+                <br />
+                <span class="text-white/90">Predictor</span>
+            </h1>
+            <p class="mt-4 text-base sm:text-lg text-slate-400 max-w-xl mx-auto leading-relaxed">
+                Enter key property features below and our Ridge Regression model will
+                predict the sale price — trained on the Ames, Iowa housing dataset.
+            </p>
+        </header>
+
+        <!-- Dashboard Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+
+            <!-- ====================================================== -->
+            <!-- INPUT FORM (3 cols)                                     -->
+            <!-- ====================================================== -->
+            <form id="predict-form" class="lg:col-span-3 glass-strong rounded-3xl p-6 sm:p-8 space-y-7 animate-fade-in"
+                  style="animation-delay: 0.15s;">
+
+                <div class="flex items-center gap-3 mb-1">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
+                        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1h-2z" />
+                        </svg>
+                    </div>
+                    <h2 class="text-xl font-semibold text-white/90">Property Details</h2>
+                </div>
+
+                <!-- Row 1: Overall Quality -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label for="overallQual" class="text-sm font-medium text-slate-300">Overall Quality</label>
+                        <span id="qualValue" class="text-sm font-bold text-indigo-400 tabular-nums">6</span>
+                    </div>
+                    <input type="range" id="overallQual" name="overallQual" min="1" max="10" value="6" step="1"
+                           class="w-full" oninput="document.getElementById('qualValue').textContent = this.value" />
+                    <div class="flex justify-between text-[10px] text-slate-500 px-0.5">
+                        <span>Poor</span><span>Average</span><span>Excellent</span>
+                    </div>
+                </div>
+
+                <!-- Row 2: Total SF -->
+                <div class="space-y-2">
+                    <label for="totalSF" class="block text-sm font-medium text-slate-300">Total Square Footage</label>
+                    <div class="relative">
+                        <input type="number" id="totalSF" name="totalSF" min="300" max="12000" value="2000" step="50" required
+                               class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500
+                                      focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition" />
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-500">sq ft</span>
+                    </div>
+                </div>
+
+                <!-- Row 3: Neighborhood -->
+                <div class="space-y-2">
+                    <label for="neighborhood" class="block text-sm font-medium text-slate-300">Neighborhood</label>
+                    <div class="relative">
+                        <select id="neighborhood" name="neighborhood" required
+                                class="w-full appearance-none border border-white/10 rounded-xl px-4 py-3 text-white
+                                       focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition cursor-pointer"
+                                style="background-color: #1a1f36;">
+                            <option value="CollgCr" style="background:#1a1f36;color:#e2e8f0">College Creek</option>
+                            <option value="NAmes" selected style="background:#1a1f36;color:#e2e8f0">North Ames</option>
+                            <option value="Edwards" style="background:#1a1f36;color:#e2e8f0">Edwards</option>
+                            <option value="Somerst" style="background:#1a1f36;color:#e2e8f0">Somerset</option>
+                            <option value="OldTown" style="background:#1a1f36;color:#e2e8f0">Old Town</option>
+                            <option value="BrkSide" style="background:#1a1f36;color:#e2e8f0">Brookside</option>
+                            <option value="Sawyer" style="background:#1a1f36;color:#e2e8f0">Sawyer</option>
+                            <option value="NridgHt" style="background:#1a1f36;color:#e2e8f0">Northridge Heights</option>
+                            <option value="NWAmes" style="background:#1a1f36;color:#e2e8f0">Northwest Ames</option>
+                            <option value="SawyerW" style="background:#1a1f36;color:#e2e8f0">Sawyer West</option>
+                            <option value="Gilbert" style="background:#1a1f36;color:#e2e8f0">Gilbert</option>
+                            <option value="Mitchel" style="background:#1a1f36;color:#e2e8f0">Mitchell</option>
+                            <option value="NoRidge" style="background:#1a1f36;color:#e2e8f0">Northridge</option>
+                            <option value="Timber" style="background:#1a1f36;color:#e2e8f0">Timberland</option>
+                            <option value="StoneBr" style="background:#1a1f36;color:#e2e8f0">Stone Brook</option>
+                            <option value="IDOTRR" style="background:#1a1f36;color:#e2e8f0">Iowa DOT and Rail Road</option>
+                            <option value="ClearCr" style="background:#1a1f36;color:#e2e8f0">Clear Creek</option>
+                            <option value="MeadowV" style="background:#1a1f36;color:#e2e8f0">Meadow Village</option>
+                            <option value="Blmngtn" style="background:#1a1f36;color:#e2e8f0">Bloomington Heights</option>
+                            <option value="BrDale" style="background:#1a1f36;color:#e2e8f0">Briardale</option>
+                            <option value="SWISU" style="background:#1a1f36;color:#e2e8f0">South & West of Iowa State Univ</option>
+                            <option value="Veenker" style="background:#1a1f36;color:#e2e8f0">Veenker</option>
+                            <option value="NPkVill" style="background:#1a1f36;color:#e2e8f0">Northpark Villa</option>
+                            <option value="Blueste" style="background:#1a1f36;color:#e2e8f0">Bluestem</option>
+                            <option value="GrnHill" style="background:#1a1f36;color:#e2e8f0">Green Hills</option>
+                        </select>
+                        <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Row 4: Year Built + Garage Cars + Full Baths -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <!-- Year Built -->
+                    <div class="space-y-2">
+                        <label for="yearBuilt" class="block text-sm font-medium text-slate-300">Year Built</label>
+                        <input type="number" id="yearBuilt" name="yearBuilt" min="1872" max="2026" value="2000" step="1" required
+                               class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500
+                                      focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition" />
+                    </div>
+                    <!-- Garage Cars -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="garageCars" class="text-sm font-medium text-slate-300">Garage Cars</label>
+                            <span id="garageValue" class="text-sm font-bold text-indigo-400 tabular-nums">2</span>
+                        </div>
+                        <input type="range" id="garageCars" name="garageCars" min="0" max="5" value="2" step="1"
+                               class="w-full mt-2" oninput="document.getElementById('garageValue').textContent = this.value" />
+                        <div class="flex justify-between text-[10px] text-slate-500 px-0.5">
+                            <span>0</span><span>5</span>
+                        </div>
+                    </div>
+                    <!-- Full Bath -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="fullBath" class="text-sm font-medium text-slate-300">Full Baths</label>
+                            <span id="bathValue" class="text-sm font-bold text-indigo-400 tabular-nums">2</span>
+                        </div>
+                        <input type="range" id="fullBath" name="fullBath" min="0" max="4" value="2" step="1"
+                               class="w-full mt-2" oninput="document.getElementById('bathValue').textContent = this.value" />
+                        <div class="flex justify-between text-[10px] text-slate-500 px-0.5">
+                            <span>0</span><span>4</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" id="submit-btn"
+                        class="w-full relative overflow-hidden group rounded-2xl font-semibold text-base py-4 transition-all duration-300
+                               bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:via-purple-500 hover:to-pink-500
+                               shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:scale-[1.02] active:scale-[0.98]">
+                    <span id="btn-text" class="relative z-10 flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                        </svg>
+                        Get Price Prediction
+                    </span>
+                    <!-- Loading spinner (hidden by default) -->
+                    <span id="btn-loading" class="hidden relative z-10 flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5 animate-spin-slow" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        Analyzing...
+                    </span>
+                    <div class="absolute inset-0 animate-shimmer rounded-2xl"></div>
+                </button>
+            </form>
+
+            <!-- ====================================================== -->
+            <!-- RESULT PANEL (2 cols)                                   -->
+            <!-- ====================================================== -->
+            <div class="lg:col-span-2 space-y-6 animate-fade-in" style="animation-delay: 0.3s;">
+
+                <!-- Price Card -->
+                <div id="result-card" class="glass-strong rounded-3xl p-6 sm:p-8 text-center min-h-[260px] flex flex-col items-center justify-center">
+
+                    <!-- Idle state -->
+                    <div id="idle-state" class="space-y-3">
+                        <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/10 flex items-center justify-center animate-float">
+                            <svg class="w-8 h-8 text-indigo-400/60" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                      d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <p class="text-sm text-slate-500">Fill in the property details and click<br /><strong class="text-slate-400">Get Price Prediction</strong></p>
+                    </div>
+
+                    <!-- Result state (hidden) -->
+                    <div id="result-state" class="hidden w-full space-y-4">
+                        <p class="text-xs font-medium uppercase tracking-widest text-indigo-400/80">Estimated Sale Price</p>
+                        <p id="predicted-price" class="text-5xl sm:text-6xl font-extrabold bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent animate-price">
+                            —
+                        </p>
+                        <div class="flex items-center justify-center gap-1.5 text-emerald-400/70 text-xs">
+                            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                            </svg>
+                            <span>Ridge Regression Model</span>
+                        </div>
+                        <div id="feature-summary" class="mt-4 text-left space-y-1.5"></div>
+                    </div>
+
+                    <!-- Error state (hidden) -->
+                    <div id="error-state" class="hidden w-full space-y-3">
+                        <div class="w-14 h-14 mx-auto rounded-2xl bg-red-500/10 flex items-center justify-center">
+                            <svg class="w-7 h-7 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.072 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                            </svg>
+                        </div>
+                        <p class="text-sm text-red-400 font-medium">Prediction Failed</p>
+                        <p id="error-msg" class="text-xs text-slate-500"></p>
+                    </div>
+                </div>
+
+                <!-- Info Card -->
+                <div class="glass rounded-2xl p-5 space-y-3">
+                    <h3 class="text-sm font-semibold text-white/80 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        How it Works
+                    </h3>
+                    <ul class="space-y-2 text-xs text-slate-400 leading-relaxed">
+                        <li class="flex items-start gap-2">
+                            <span class="mt-0.5 w-5 h-5 shrink-0 rounded-md bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-[10px] font-bold">1</span>
+                            You provide 6 key property features
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <span class="mt-0.5 w-5 h-5 shrink-0 rounded-md bg-purple-500/15 text-purple-400 flex items-center justify-center text-[10px] font-bold">2</span>
+                            The API fills in 73 remaining features with baseline values
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <span class="mt-0.5 w-5 h-5 shrink-0 rounded-md bg-pink-500/15 text-pink-400 flex items-center justify-center text-[10px] font-bold">3</span>
+                            A Scikit-Learn Ridge Regression pipeline predicts the price
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Tech Stack Badge Row -->
+                <div class="flex flex-wrap gap-2 justify-center">
+                    <span class="px-3 py-1 rounded-full glass text-[10px] font-medium text-slate-400">FastAPI</span>
+                    <span class="px-3 py-1 rounded-full glass text-[10px] font-medium text-slate-400">Scikit-Learn</span>
+                    <span class="px-3 py-1 rounded-full glass text-[10px] font-medium text-slate-400">Ridge Regression</span>
+                    <span class="px-3 py-1 rounded-full glass text-[10px] font-medium text-slate-400">Pandas</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-16 text-center text-xs text-slate-600 animate-fade-in" style="animation-delay: 0.5s;">
+            <p>Built with FastAPI &amp; Scikit-Learn · Ames Housing Dataset · Ridge Regression Pipeline</p>
+        </footer>
+    </main>
+
+    <!-- ============================================================= -->
+    <!-- JavaScript Logic                                               -->
+    <!-- ============================================================= -->
+    <script>
+        const API_URL = "http://localhost:8000/predict";
+
+        const form        = document.getElementById("predict-form");
+        const btnText     = document.getElementById("btn-text");
+        const btnLoading  = document.getElementById("btn-loading");
+        const submitBtn   = document.getElementById("submit-btn");
+        const idleState   = document.getElementById("idle-state");
+        const resultState = document.getElementById("result-state");
+        const errorState  = document.getElementById("error-state");
+        const priceEl     = document.getElementById("predicted-price");
+        const errorMsg    = document.getElementById("error-msg");
+        const summaryEl   = document.getElementById("feature-summary");
+
+        /**
+         * Show one of the three result-card states.
+         */
+        function showState(state) {
+            idleState.classList.add("hidden");
+            resultState.classList.add("hidden");
+            errorState.classList.add("hidden");
+            state.classList.remove("hidden");
+        }
+
+        /**
+         * Toggle loading UI on the submit button.
+         */
+        function setLoading(isLoading) {
+            submitBtn.disabled = isLoading;
+            if (isLoading) {
+                btnText.classList.add("hidden");
+                btnLoading.classList.remove("hidden");
+                submitBtn.classList.add("opacity-80", "cursor-wait");
+            } else {
+                btnText.classList.remove("hidden");
+                btnLoading.classList.add("hidden");
+                submitBtn.classList.remove("opacity-80", "cursor-wait");
+            }
+        }
+
+        /**
+         * Render a small feature summary in the result card.
+         */
+        function renderSummary(features) {
+            const labels = {
+                OverallQual:  "Quality",
+                TotalSF:      "Total SF",
+                Neighborhood: "Neighborhood",
+                YearBuilt:    "Year Built",
+                GarageCars:   "Garage",
+                FullBath:     "Baths",
+            };
+            const icons = {
+                OverallQual:  "⭐",
+                TotalSF:      "📐",
+                Neighborhood: "📍",
+                YearBuilt:    "📅",
+                GarageCars:   "🚗",
+                FullBath:     "🛁",
+            };
+            summaryEl.innerHTML = "";
+            const grid = document.createElement("div");
+            grid.className = "grid grid-cols-2 gap-x-4 gap-y-1.5";
+            for (const [key, label] of Object.entries(labels)) {
+                const val = features[key];
+                const item = document.createElement("div");
+                item.className = "flex items-center gap-1.5 text-[11px] text-slate-400";
+                item.innerHTML = `<span class="opacity-70">${icons[key]}</span> <span class="text-slate-500">${label}:</span> <span class="text-slate-300 font-medium">${val}</span>`;
+                grid.appendChild(item);
+            }
+            summaryEl.appendChild(grid);
+        }
+
+        /**
+         * Handle form submission → POST to FastAPI.
+         */
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            setLoading(true);
+
+            const payload = {
+                OverallQual:  parseInt(document.getElementById("overallQual").value, 10),
+                TotalSF:      parseFloat(document.getElementById("totalSF").value),
+                Neighborhood: document.getElementById("neighborhood").value,
+                YearBuilt:    parseInt(document.getElementById("yearBuilt").value, 10),
+                GarageCars:   parseInt(document.getElementById("garageCars").value, 10),
+                FullBath:     parseInt(document.getElementById("fullBath").value, 10),
+            };
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.detail || `Server responded with ${res.status}`);
+                }
+
+                const data = await res.json();
+
+                // Animate price reveal
+                priceEl.classList.remove("animate-price");
+                void priceEl.offsetWidth; // trigger reflow
+                priceEl.classList.add("animate-price");
+                priceEl.textContent = data.formatted_price;
+
+                renderSummary(payload);
+                showState(resultState);
+
+            } catch (err) {
+                errorMsg.textContent = err.message || "Could not connect to the prediction API.";
+                showState(errorState);
+            } finally {
+                setLoading(false);
+            }
+        });
+    </script>
+</body>
+</html>
